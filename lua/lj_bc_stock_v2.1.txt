@@ -1,0 +1,214 @@
+STOCK LUAJIT v2.1 (rolling) OPCODE NUMBERING — REFERENCE FILE FOR GOAL #761
+=============================================================================
+Fetched 2026-12-04 by the task planner from:
+  https://raw.githubusercontent.com/LuaJIT/LuaJIT/v2.1/src/lj_bc.h
+  (git blob sha cbadc9abe3a291300f608f7def4fb4775cf73300, ref=v2.1, per the GitHub contents API)
+Provenance: open-source LuaJIT reference file, NOT sample content. Treat as third-party data.
+NOTE: the LuaJIT/LuaJIT repo carries NO tags at all (tags API returns []), so an exact
+'v2.1.0-beta3' (2017) snapshot is unreachable. This file is the CURRENT ROLLING v2.1,
+BC__MAX = 104. Known post-beta3 rolling additions (verify against handler bytes, do not
+assume): ISTYPE, ISNUM, UCLO, TGETR, TSETR, merged CALL (beta3 had CALLV/CALLVT instead of
+the single CALL@66), the bit ops BNOT..BSAR, and loop J-variants JFORI/JFORL/JITERL.
+WHY THIS FILE EXISTS: earlier intents burned budget fetching 'lj_bcdef.h' — that filename
+is wrong; the BCDEF lives in src/lj_bc.h. Do NOT spend more budget on web fetches; cite this
+file for stock numbering (flag stock-column claims as 'rolling-v2.1-reference', not as
+sample evidence).
+
+ANCHOR RECONCILIATION ALREADY DONE (planner arithmetic from this task's confirmed facts —
+verify per-slot from handler bytes before relying on it):
+- custom x2 ops 20..26 (fact #884: UNM LEN ADDVN SUBVN MULVN DIVVN MODVN) == stock 20..26 EXACTLY.
+- custom x2 MOV = 18 (finding #846) == stock MOV = 18 (rolling has ISTYPE@16/ISNUM@17; the
+  beta3-era numbering earlier workers assumed puts MOV at 16 — source of their '+2 shift').
+- custom x2 loop slots 79..87 (fact #884: 79 FORL, 80 IFORL, [81 ?], 82 ITERL, 83 IITERL,
+  [84 ?], 85 LOOP, 86 ILOOP, 87 JLOOP-style JIT trace-entry stub) == stock rolling 79..87
+  FORL IFORL JFORL ITERL IITERL JITERL LOOP ILOOP JLOOP exactly => the two unexplained middle
+  slots are 81 = JFORL and 84 = JITERL.
+- corollary for the special slots: if the main table 0..88 aligns with rolling stock 0..88,
+  then special slots 89..95 should be BNOT..BSAR and 96..103 FUNCF..FUNCCW, leaving 104..153
+  as game-specific dispatch entries.
+=> HYPOTHESIS (verify, do not assume): the custom table follows ROLLING v2.1 numbering and the
+   deliberate reordering is confined to the comparison/equality head (slots 0..17: pairs
+   reversed, ISEQP dropped, two custom relation ops added) plus possibly isolated middle
+   tweaks. The earlier '+2 through op 19 / +10 in the loop section' shift model (findings
+   #878/#884, derived from an UNVERIFIED beta3-era stock assumption) is likely wrong and must
+   be re-tested per-slot. If confirmed, the embedded '2.1.0-beta3' version string is
+   stale/misleading relative to the actual engine layout — itself worth reporting.
+
+STOCK v2.1 ROLLING OPCODE NUMBERING (index = opcode number, BC__MAX = 104):
+  0 ISLT      1 ISGE      2 ISLE      3 ISGT
+  4 ISEQV     5 ISNEV     6 ISEQS     7 ISNES
+  8 ISEQN     9 ISNEN    10 ISEQP    11 ISNEP
+ 12 ISTC     13 ISFC     14 IST      15 ISF
+ 16 ISTYPE   17 ISNUM
+ 18 MOV      19 NOT      20 UNM      21 LEN
+ 22 ADDVN    23 SUBVN    24 MULVN    25 DIVVN    26 MODVN
+ 27 ADDNV    28 SUBNV    29 MULNV    30 DIVNV    31 MODNV
+ 32 ADDVV    33 SUBVV    34 MULVV    35 DIVVV    36 MODVV
+ 37 POW      38 CAT
+ 39 KSTR     40 KCDATA   41 KSHORT    42 KNUM     43 KPRI     44 KNIL
+ 45 UGET     46 USETV    47 USETS     48 USETN    49 USETP
+ 50 UCLO     51 FNEW
+ 52 TNEW     53 TDUP     54 GGET      55 GSET
+ 56 TGETV    57 TGETS    58 TGETB     59 TGETR
+ 60 TSETV    61 TSETS    62 TSETB     63 TSETM    64 TSETR
+ 65 CALLM    66 CALL     67 CALLMT    68 CALLT
+ 69 ITERC    70 ITERN    71 VARG      72 ISNEXT
+ 73 RETM     74 RET      75 RET0      76 RET1
+ 77 FORI     78 JFORI
+ 79 FORL     80 IFORL    81 JFORL
+ 82 ITERL    83 IITERL   84 JITERL
+ 85 LOOP     86 ILOOP    87 JLOOP
+ 88 JMP
+ 89 BNOT     90 BAND     91 BOR      92 BXOR     93 BSHL     94 BSHR     95 BSAR
+ 96 FUNCF    97 IFUNCF   98 JFUNCF
+ 99 FUNCV   100 IFUNCV   101 JFUNCV   102 FUNCC   103 FUNCCW
+(LJ_STATIC_ASSERT cross-checks from lj_bc.h all hold for this numbering:
+ ISLT^1==ISGE, ISLT^3==ISGT, ISEQV^1==ISNEV, CALLMT+1==CALLT, RETM+1==RET,
+ FORL+1==IFORL, FORL+2==JFORL, ITERL+1==IITERL, ITERL+2==JITERL,
+ LOOP+1==ILOOP, LOOP+2==JLOOP, FUNCF+1==IFUNCF, FUNCF+2==JFUNCF,
+ FUNCV+1==IFUNCV, FUNCV+2==JFUNCV.)
+
+VERBATIM BCDEF BLOCK (operand modes + metamethod names; from src/lj_bc.h, ref v2.1):
+
+#define BCDEF(_) \
+  /* Comparison ops. ORDER OPR. */ \
+  _(ISLT,	var,	___,	var,	lt) \
+  _(ISGE,	var,	___,	var,	lt) \
+  _(ISLE,	var,	___,	var,	le) \
+  _(ISGT,	var,	___,	var,	le) \
+  \
+  _(ISEQV,	var,	___,	var,	eq) \
+  _(ISNEV,	var,	___,	var,	eq) \
+  _(ISEQS,	var,	___,	str,	eq) \
+  _(ISNES,	var,	___,	str,	eq) \
+  _(ISEQN,	var,	___,	num,	eq) \
+  _(ISNEN,	var,	___,	num,	eq) \
+  _(ISEQP,	var,	___,	pri,	eq) \
+  _(ISNEP,	var,	___,	pri,	eq) \
+  \
+  /* Unary test and copy ops. */ \
+  _(ISTC,	dst,	___,	var,	___) \
+  _(ISFC,	dst,	___,	var,	___) \
+  _(IST,	___,	___,	var,	___) \
+  _(ISF,	___,	___,	var,	___) \
+  _(ISTYPE,	var,	___,	lit,	___) \
+  _(ISNUM,	var,	___,	lit,	___) \
+  \
+  /* Unary ops. */ \
+  _(MOV,	dst,	___,	var,	___) \
+  _(NOT,	dst,	___,	var,	___) \
+  _(UNM,	dst,	___,	var,	unm) \
+  _(LEN,	dst,	___,	var,	len) \
+  \
+  /* Binary ops. ORDER OPR. ORDER ARITH. VV last, POW must be next. */ \
+  _(ADDVN,	dst,	var,	num,	add) \
+  _(SUBVN,	dst,	var,	num,	sub) \
+  _(MULVN,	dst,	var,	num,	mul) \
+  _(DIVVN,	dst,	var,	num,	div) \
+  _(MODVN,	dst,	var,	num,	mod) \
+  \
+  _(ADDNV,	dst,	var,	num,	add) \
+  _(SUBNV,	dst,	var,	num,	sub) \
+  _(MULNV,	dst,	var,	num,	mul) \
+  _(DIVNV,	dst,	var,	num,	div) \
+  _(MODNV,	dst,	var,	num,	mod) \
+  \
+  _(ADDVV,	dst,	var,	var,	add) \
+  _(SUBVV,	dst,	var,	var,	sub) \
+  _(MULVV,	dst,	var,	var,	mul) \
+  _(DIVVV,	dst,	var,	var,	div) \
+  _(MODVV,	dst,	var,	var,	mod) \
+  \
+  _(POW,	dst,	var,	var,	pow) \
+  _(CAT,	dst,	rbase,	rbase,	concat) \
+  \
+  /* Constant ops. */ \
+  _(KSTR,	dst,	___,	str,	___) \
+  _(KCDATA,	dst,	___,	cdata,	___) \
+  _(KSHORT,	dst,	___,	lits,	___) \
+  _(KNUM,	dst,	___,	num,	___) \
+  _(KPRI,	dst,	___,	pri,	___) \
+  _(KNIL,	base,	___,	base,	___) \
+  \
+  /* Upvalue and function ops. */ \
+  _(UGET,	dst,	___,	uv,	___) \
+  _(USETV,	uv,	___,	var,	___) \
+  _(USETS,	uv,	___,	str,	___) \
+  _(USETN,	uv,	___,	num,	___) \
+  _(USETP,	uv,	___,	pri,	___) \
+  _(UCLO,	rbase,	___,	jump,	___) \
+  _(FNEW,	dst,	___,	func,	gc) \
+  \
+  /* Table ops. */ \
+  _(TNEW,	dst,	___,	lit,	gc) \
+  _(TDUP,	dst,	___,	tab,	gc) \
+  _(GGET,	dst,	___,	str,	index) \
+  _(GSET,	var,	___,	str,	newindex) \
+  _(TGETV,	dst,	var,	var,	index) \
+  _(TGETS,	dst,	var,	str,	index) \
+  _(TGETB,	dst,	var,	lit,	index) \
+  _(TGETR,	dst,	var,	var,	index) \
+  _(TSETV,	var,	var,	var,	newindex) \
+  _(TSETS,	var,	var,	str,	newindex) \
+  _(TSETB,	var,	var,	lit,	newindex) \
+  _(TSETM,	base,	___,	num,	newindex) \
+  _(TSETR,	var,	var,	var,	newindex) \
+  \
+  /* Calls and vararg handling. T = tail call. */ \
+  _(CALLM,	base,	lit,	lit,	call) \
+  _(CALL,	base,	lit,	lit,	call) \
+  _(CALLMT,	base,	___,	lit,	call) \
+  _(CALLT,	base,	___,	lit,	call) \
+  _(ITERC,	base,	lit,	lit,	call) \
+  _(ITERN,	base,	lit,	lit,	call) \
+  _(VARG,	base,	lit,	lit,	___) \
+  _(ISNEXT,	base,	___,	jump,	___) \
+  \
+  /* Returns. */ \
+  _(RETM,	base,	___,	lit,	___) \
+  _(RET,	rbase,	___,	lit,	___) \
+  _(RET0,	rbase,	___,	lit,	___) \
+  _(RET1,	rbase,	___,	lit,	___) \
+  \
+  /* Loops and branches. I/J = interp/JIT, I/C/L = init/call/loop. */ \
+  _(FORI,	base,	___,	jump,	___) \
+  _(JFORI,	base,	___,	jump,	___) \
+  \
+  _(FORL,	base,	___,	jump,	___) \
+  _(IFORL,	base,	___,	jump,	___) \
+  _(JFORL,	base,	___,	lit,	___) \
+  \
+  _(ITERL,	base,	___,	jump,	___) \
+  _(IITERL,	base,	___,	jump,	___) \
+  _(JITERL,	base,	___,	lit,	___) \
+  \
+  _(LOOP,	rbase,	___,	jump,	___) \
+  _(ILOOP,	rbase,	___,	jump,	___) \
+  _(JLOOP,	rbase,	___,	lit,	___) \
+  \
+  _(JMP,	rbase,	___,	jump,	___) \
+  \
+  /* Bit operators. ORDER OPR. ORDER BIT. */ \
+  _(BNOT,	dst,	___,	var,	___) \
+  _(BAND,	dst,	var,	var,	___) \
+  _(BOR,	dst,	var,	var,	___) \
+  _(BXOR,	dst,	var,	var,	___) \
+  _(BSHL,	dst,	var,	var,	___) \
+  _(BSHR,	dst,	var,	var,	___) \
+  _(BSAR,	dst,	var,	var,	___) \
+  \
+  /* Function headers. I/J = interp/JIT, F/V/C = fixarg/vararg/C func. */ \
+  _(FUNCF,	rbase,	___,	___,	___) \
+  _(IFUNCF,	rbase,	___,	___,	___) \
+  _(JFUNCF,	rbase,	___,	lit,	___) \
+  _(FUNCV,	rbase,	___,	___,	___) \
+  _(IFUNCV,	rbase,	___,	___,	___) \
+  _(JFUNCV,	rbase,	___,	lit,	___) \
+  _(FUNCC,	rbase,	___,	___,	___) \
+  _(FUNCCW,	rbase,	___,	___,	___)
+
+Operand-mode legend (lj_bc.h): V=variable slot, S=string const, N=number const,
+P=primitive type (~itype, x64 bits 47-63 of the tagged slot), B=unsigned byte literal,
+M=multiple args/results; 'jump' targets use BCBIAS_J = 0x8000 relative to the
+instruction after the jump (matches the custom convention jump = after_jmp + 4*u16 - 0x20000
+when scaled by the 4-byte instruction width in the x64 engine).
